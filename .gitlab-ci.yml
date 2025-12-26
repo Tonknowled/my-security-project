@@ -1,25 +1,5 @@
-﻿stages:
-  - build
-  - test
-
-job1:
-  stage: build
-  image: alpine:latest
+﻿test-job:
   script:
-    - echo "Starting pipeline..."
-    - echo "Creating SBOM file..."
-    - echo "SBOM created successfully" > bom.txt
-    - echo "Job 1 completed"
-
-job2:
-  stage: test
-  image: alpine:latest
-  script:
-    - echo "Running security tests..."
-    - echo "Found 3 vulnerabilities" > report.txt
-    - echo "Job 2 completed"
-  artifacts:
-    paths:
-      - bom.txt
-      - report.txt
-    expire_in: 1 week
+    - echo "CI/CD Pipeline is working!"
+    - echo "SBOM generation would run here"
+    - echo "Dependency check would run here"
