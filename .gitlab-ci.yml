@@ -1,0 +1,67 @@
+﻿stages:
+  - build
+  - security
+
+variables:
+  DOCKER_DRIVER: overlay2
+
+# Кэшируем node_modules для ускорения сборки
+cache:
+  paths:
+    - node_modules/
+
+# 1. ГЕНЕРАЦИЯ SBOM
+generate-sbom:
+  stage: build
+  image: node:18-alpine
+  script:
+    - echo "🚀 Начинаю генерацию SBOM..."
+    - npm install -g @cyclonedx/cyclonedx-npm
+    - cyclonedx-npm --output-file bom.json
+    - echo "✅ SBOM успешно создан!"
+    - ls -la bom.json
+  artifacts:
+    paths:
+      - bom.json
+    expire_in: 1 week
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: always
+  tags:
+    - docker
+
+# 2. DEPENDENCY CHECK СКАНИРОВАНИЕ
+dependency-check:
+  stage: security
+  image: owasp/dependency-check:latest
+  script:
+    - echo "🔍 Запускаю Dependency Check..."
+    - mkdir -p reports
+    - dependency-check --scan . --format HTML --format JSON --out ./reports
+    - echo "✅ Сканирование завершено!"
+    - ls -la reports/
+  artifacts:
+    paths:
+      - reports/
+    expire_in: 1 week
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: always
+  tags:
+    - docker
+
+# 3. ПУБЛИКАЦИЯ АРТЕФАКТОВ (дополнительно)
+publish-artifacts:
+  stage: security
+  image: alpine:latest
+  needs: ["generate-sbom", "dependency-check"]
+  script:
+    - echo "📦 Подготавливаю артефакты..."
+    - echo "SBOM файл: bom.json"
+    - echo "Отчеты безопасности: reports/"
+    - echo "✅ Все готово!"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: on_success
+  tags:
+    - docker
